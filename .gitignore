@@ -1,0 +1,23 @@
+# .NET build and publish output
+**/bin/
+**/obj/
+artifacts/
+superpowers/
+# IDE and user-specific settings
+.vs/
+.worktrees/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.superpowers/
+
+# Test and coverage output
+TestResults/
+*.coverage
+*.coveragexml
+
+# NuGet package output
+*.nupkg
+*.snupkg
