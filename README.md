@@ -9,6 +9,11 @@ folder. It does not modify, move, or delete email messages.
 The application supports general IMAP accounts. It does not require Google
 Cloud, OAuth application registration, or Gmail-specific APIs.
 
+## End-User Documentation
+
+For setup, provider configuration, execution, scheduling, file locations, and
+troubleshooting, see [HOWTO.md](HOWTO.md).
+
 ## Requirements
 
 - Windows 11 x64
@@ -41,7 +46,3 @@ To publish a versioned GitHub Release, push a `vX.Y.Z` tag for a commit on
 self-contained Windows x64 output, and attaches it to the release. Tags for
 commits outside `main` and other branches are not released.
 
-## End-User Documentation
-
-For setup, provider configuration, execution, scheduling, file locations, and
-troubleshooting, see [HOWTO.md](HOWTO.md).
