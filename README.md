@@ -36,6 +36,11 @@ is written to `artifacts\win-x64\ImapAttachmentExtractor.exe`, together with
 
 The publish script does not run tests.
 
+To publish a versioned GitHub Release, push a `vX.Y.Z` tag for a commit on
+`main`. GitHub Actions runs the solution tests, creates a ZIP of the
+self-contained Windows x64 output, and attaches it to the release. Tags for
+commits outside `main` and other branches are not released.
+
 ## End-User Documentation
 
 For setup, provider configuration, execution, scheduling, file locations, and

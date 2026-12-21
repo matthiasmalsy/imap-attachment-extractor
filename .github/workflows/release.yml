@@ -1,0 +1,99 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check release eligibility
+        id: release-eligibility
+        shell: pwsh
+        run: |
+          $tagName = $env:GITHUB_REF_NAME
+          if ($tagName -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            Write-Host "Ignoring non-version tag: $tagName"
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'publish=false'
+            exit 0
+          }
+
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not fetch main (exit code $LASTEXITCODE)."
+          }
+
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          $ancestorCheckExitCode = $LASTEXITCODE
+          $global:LASTEXITCODE = 0
+          if ($ancestorCheckExitCode -eq 0) {
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'publish=true'
+          }
+          elseif ($ancestorCheckExitCode -eq 1) {
+            Write-Host "Ignoring tag $tagName because its commit is not on main."
+            Add-Content -Path $env:GITHUB_OUTPUT -Value 'publish=false'
+          }
+          else {
+            throw "Could not check whether the tag is on main (exit code $ancestorCheckExitCode)."
+          }
+
+      - name: Set up .NET
+        if: steps.release-eligibility.outputs.publish == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Run tests
+        if: steps.release-eligibility.outputs.publish == 'true'
+        shell: pwsh
+        run: dotnet test .\ImapAttachmentExtractor.sln --configuration Release
+
+      - name: Publish application
+        if: steps.release-eligibility.outputs.publish == 'true'
+        shell: pwsh
+        run: .\scripts\publish.ps1
+
+      - name: Create and verify ZIP
+        if: steps.release-eligibility.outputs.publish == 'true'
+        shell: pwsh
+        run: |
+          $zipPath = Join-Path (Get-Location) "artifacts\ImapAttachmentExtractor-$($env:GITHUB_REF_NAME)-win-x64.zip"
+          Compress-Archive `
+            -Path 'artifacts\win-x64\*' `
+            -DestinationPath $zipPath `
+            -CompressionLevel Optimal
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
+          try {
+            $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+            foreach ($requiredEntry in @('ImapAttachmentExtractor.exe', 'HOWTO.md')) {
+              if ($entries -notcontains $requiredEntry) {
+                throw "Required file '$requiredEntry' is missing from the ZIP."
+              }
+            }
+          }
+          finally {
+            $archive.Dispose()
+          }
+
+      - name: Create GitHub Release
+        if: steps.release-eligibility.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zipPath = "artifacts\ImapAttachmentExtractor-$($env:GITHUB_REF_NAME)-win-x64.zip"
+          gh release create $env:GITHUB_REF_NAME $zipPath `
+            --title $env:GITHUB_REF_NAME `
+            --generate-notes
