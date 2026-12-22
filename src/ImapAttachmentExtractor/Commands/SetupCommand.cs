@@ -109,7 +109,15 @@ public sealed class SetupCommand
             mailboxFolder = ImapAttachmentReader.ResolveFolderName(folders, mailboxFolder);
             await reader.OpenFolderAsync(mailboxFolder, cancellationToken);
 
-            var savedConfiguration = configuration with { MailboxFolder = mailboxFolder };
+            var previousConfiguration = File.Exists(_configurationPath)
+                ? AppConfigurationStore.Load(_configurationPath)
+                : null;
+            var savedConfiguration = configuration with
+            {
+                MailboxFolder = mailboxFolder,
+                LogDebug = previousConfiguration?.LogDebug ?? false,
+                AllowedExtensions = previousConfiguration?.AllowedExtensions ?? configuration.AllowedExtensions
+            };
             AppConfigurationStore.Save(
                 _configurationPath,
                 savedConfiguration);

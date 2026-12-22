@@ -37,4 +37,6 @@ public sealed record AppConfiguration
     public string MailboxFolder { get; init; } = string.Empty;
     public string OutputDirectory { get; init; } = string.Empty;
     public string DataDirectory { get; init; } = string.Empty;
+    public bool LogDebug { get; init; }
+    public string AllowedExtensions { get; init; } = "pdf,xml,p7m";
 }

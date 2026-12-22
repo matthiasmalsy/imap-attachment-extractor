@@ -5,4 +5,7 @@ public sealed record MailAttachment(
     string PartId,
     DateTimeOffset ReceivedAt,
     string FileName,
-    Func<CancellationToken, Task<Stream>> OpenContentAsync);
+    Func<CancellationToken, Task<Stream>> OpenContentAsync)
+{
+    public string SenderDomain { get; init; } = "unknown";
+}

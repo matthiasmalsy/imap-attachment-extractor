@@ -2,7 +2,9 @@
 
 ## Setup
 
-Open PowerShell in the directory containing the executable and run:
+Extract the published files together and open PowerShell in that directory.
+The distribution contains the console executable, the windowless background
+executable and this HOWTO. Run:
 
 ```powershell
 .\ImapAttachmentExtractor.exe setup
@@ -76,22 +78,56 @@ The first run processes all existing messages in the selected folder.
 Later runs check the folder again. A local SQLite database prevents duplicate
 exports.
 
-Install or remove the Windows scheduled tasks:
+Install or remove the Windows scheduled task:
 
 ```powershell
 .\ImapAttachmentExtractor.exe install-task
 .\ImapAttachmentExtractor.exe remove-task
 ```
 
-The installation creates only two tasks for the current user account:
+Installation copies both executables and this HOWTO to
+`%LOCALAPPDATA%\ImapAttachmentExtractor\app` and creates a task for the
+current Windows user. It runs the windowless executable at sign-in and every
+15 minutes, only while that user is signed in. Administrator privileges are
+not normally required, although Windows policies can block task creation.
+The task runs without elevated privileges and also runs on battery power.
+The existing configuration, credentials, database and logs are not replaced.
 
-- A task that runs at sign-in
-- A task that runs every 15 minutes
+The task name includes the user's Windows SID. Older versions and manually
+created tasks use other names and are not changed or removed; disable or remove
+those separately in Task Scheduler to avoid duplicate runs. `remove-task`
+removes the current user's new task, not the application files or older tasks.
+If installation reports a missing file, extract all distribution files together.
+
+Configure allowed attachment extensions (case-insensitive) after setup:
+
+```powershell
+.\ImapAttachmentExtractor.exe extensions pdf,xml,p7m
+```
+
+Only listed extensions are saved. The default is `pdf,xml,p7m`; edit the list
+to include any other types you need. Existing saved files are not renamed or
+deleted. Re-running setup retains these settings.
+
+Detailed per-message logging is off by default. To enable or disable it for
+both manual and scheduled runs:
+
+```powershell
+.\ImapAttachmentExtractor.exe logdebug on
+.\ImapAttachmentExtractor.exe logdebug off
+```
+
+Debug logs include message dates, sender addresses, subjects and attachment
+actions, including messages without attachments. They do not include message
+bodies or passwords. Logs contain personal information: protect them and
+disable debug logging when no longer needed. Existing log entries are not
+automatically deleted.
 
 ## Files and Troubleshooting
 
-- Attachments are stored as
-  `yyyy-MM-dd_HH-mm-ss_<OriginalName>`.
+- New attachments are stored as
+  `yyyyMMddHHmmss_<SenderDomain>_<OriginalName>`. The first sender address
+  supplies the domain; `unknown` is used when no valid domain is available.
 - Invalid Windows file-name characters are replaced.
 - Colliding file names receive a numeric suffix.
 - The IMAP `InternalDate` determines the timestamp in the file name.
@@ -101,6 +137,8 @@ The installation creates only two tasks for the current user account:
   `%LOCALAPPDATA%\ImapAttachmentExtractor`.
 - Daily log files are stored under
   `%LOCALAPPDATA%\ImapAttachmentExtractor\logs`.
+- Background startup failures are also recorded in `background-errors.log`
+  in that directory, and the task reports a nonzero result.
 - Attachments that fail to export remain eligible for processing again on the
   next run.
 - If the password or account details change, run setup again.

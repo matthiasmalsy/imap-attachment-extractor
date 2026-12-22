@@ -77,7 +77,7 @@ jobs:
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)
           try {
             $entries = @($archive.Entries | ForEach-Object { $_.FullName })
-            foreach ($requiredEntry in @('ImapAttachmentExtractor.exe', 'HOWTO.md')) {
+            foreach ($requiredEntry in @('ImapAttachmentExtractor.exe', 'ImapAttachmentExtractor.Background.exe', 'HOWTO.md')) {
               if ($entries -notcontains $requiredEntry) {
                 throw "Required file '$requiredEntry' is missing from the ZIP."
               }

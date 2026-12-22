@@ -34,10 +34,10 @@ Run this command from the repository root in PowerShell:
 .\scripts\publish.ps1
 ```
 
-The script restores the required NuGet packages and publishes a
-self-contained, single-file Windows x64 executable in Release mode. The output
-is written to `artifacts\win-x64\ImapAttachmentExtractor.exe`, together with
-`HOWTO.md`.
+The script restores the required NuGet packages and publishes two
+self-contained Windows x64 executables in Release mode: the interactive console
+application and a windowless scheduled-task launcher. Both are written to
+`artifacts\win-x64` together with `HOWTO.md`.
 
 The publish script does not run tests.
 

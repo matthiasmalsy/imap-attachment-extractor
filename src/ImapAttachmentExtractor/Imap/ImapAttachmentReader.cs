@@ -39,7 +39,7 @@ public sealed class ImapAttachmentReader : IImapAttachmentReader
         await folder.OpenAsync(FolderAccess.ReadOnly, cancellationToken);
     }
 
-    public async IAsyncEnumerable<MailAttachment> ReadFolderAttachmentsAsync(
+    public async IAsyncEnumerable<MailMessage> ReadFolderMessagesAsync(
         string folderName,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -70,10 +70,17 @@ public sealed class ImapAttachmentReader : IImapAttachmentReader
             }
 
             var messageId = CreateMessageId(folder.UidValidity, uid.Id);
-            foreach (var attachment in EnumerateNamedAttachments(
-                message,
-                messageId,
-                receivedAt))
+            yield return CreateMailMessage(message, messageId, receivedAt.Value);
+        }
+    }
+
+    public async IAsyncEnumerable<MailAttachment> ReadFolderAttachmentsAsync(
+        string folderName,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var message in ReadFolderMessagesAsync(folderName, cancellationToken))
+        {
+            foreach (var attachment in message.Attachments)
             {
                 yield return attachment;
             }
@@ -82,6 +89,26 @@ public sealed class ImapAttachmentReader : IImapAttachmentReader
 
     public static string CreateMessageId(uint uidValidity, uint uid) =>
         $"{uidValidity}:{uid}";
+
+    public static MailMessage CreateMailMessage(
+        MimeMessage message,
+        string messageId,
+        DateTimeOffset receivedAt)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        var sender = message.From.Mailboxes.FirstOrDefault()?.Address ?? string.Empty;
+        var separator = sender.LastIndexOf('@');
+        var domain = separator >= 0 ? sender[(separator + 1)..] : "unknown";
+        if (Uri.CheckHostName(domain) != UriHostNameType.Dns)
+        {
+            domain = "unknown";
+        }
+
+        var attachments = EnumerateNamedAttachments(message, messageId, receivedAt)
+            .Select(attachment => attachment with { SenderDomain = domain })
+            .ToArray();
+        return new MailMessage(messageId, message.Date, sender, message.Subject ?? string.Empty, attachments);
+    }
 
     public static string ResolveFolderName(
         IReadOnlyList<string> availableFolders,

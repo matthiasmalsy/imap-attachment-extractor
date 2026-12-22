@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\ImapAttachmentExtractor\ImapAttachmentExtractor.csproj" />
+    <ProjectReference Include="..\..\src\ImapAttachmentExtractor.Background\ImapAttachmentExtractor.Background.csproj" />
   </ItemGroup>
 
 </Project>

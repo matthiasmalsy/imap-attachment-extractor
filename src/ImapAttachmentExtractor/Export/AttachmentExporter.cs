@@ -29,7 +29,9 @@ public sealed class AttachmentExporter
     public async Task<ExportRunSummary> ProcessAsync(
         IAsyncEnumerable<MailAttachment> attachments,
         string outputDirectory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? allowedExtensions = null,
+        Func<MailAttachment, string, CancellationToken, Task>? onAction = null)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
@@ -41,11 +43,23 @@ public sealed class AttachmentExporter
         var savedCount = 0;
         var skippedCount = 0;
         var failures = new List<ExportFailure>();
+        var extensions = allowedExtensions?.Split(',').ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         await foreach (var attachment in attachments.WithCancellation(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (extensions is not null && !extensions.Contains(Path.GetExtension(attachment.FileName).TrimStart('.')))
+            {
+                if (onAction is not null)
+                {
+                    await onAction(attachment, "filtered", cancellationToken);
+                }
+
+                continue;
+            }
+
             string? temporaryPath = null;
+            var action = "failed";
             try
             {
                 var record = await _stateStore.GetAsync(
@@ -56,10 +70,9 @@ public sealed class AttachmentExporter
                 if (record?.Status == ProcessingStatus.Completed)
                 {
                     skippedCount++;
-                    continue;
+                    action = "skipped";
                 }
-
-                if (record?.Status == ProcessingStatus.Pending && File.Exists(record.OutputPath))
+                else if (record?.Status == ProcessingStatus.Pending && File.Exists(record.OutputPath))
                 {
                     if (await ContentMatchesAsync(attachment, record.OutputPath, cancellationToken))
                     {
@@ -68,6 +81,7 @@ public sealed class AttachmentExporter
                             attachment.PartId,
                             cancellationToken);
                         savedCount++;
+                        action = "saved";
                     }
                     else
                     {
@@ -76,23 +90,24 @@ public sealed class AttachmentExporter
                             attachment.PartId,
                             $"Reserved output path '{record.OutputPath}' exists with different content."));
                     }
-
-                    continue;
                 }
+                else
+                {
+                    record ??= await ReserveOutputPathAsync(attachment, outputDirectory, cancellationToken);
+                    temporaryPath = Path.Combine(
+                        outputDirectory,
+                        $".imap-attachment-{Guid.NewGuid():N}.tmp");
 
-                record ??= await ReserveOutputPathAsync(attachment, outputDirectory, cancellationToken);
-                temporaryPath = Path.Combine(
-                    outputDirectory,
-                    $".{Path.GetFileName(record.OutputPath)}.{Guid.NewGuid():N}.tmp");
-
-                await WriteTemporaryFileAsync(attachment, temporaryPath, cancellationToken);
-                File.Move(temporaryPath, record.OutputPath, overwrite: false);
-                temporaryPath = null;
-                await _stateStore.MarkCompletedAsync(
-                    attachment.MessageId,
-                    attachment.PartId,
-                    cancellationToken);
-                savedCount++;
+                    await WriteTemporaryFileAsync(attachment, temporaryPath, cancellationToken);
+                    File.Move(temporaryPath, record.OutputPath, overwrite: false);
+                    temporaryPath = null;
+                    await _stateStore.MarkCompletedAsync(
+                        attachment.MessageId,
+                        attachment.PartId,
+                        cancellationToken);
+                    savedCount++;
+                    action = "saved";
+                }
             }
             catch (Exception exception) when (IsRecoverable(exception))
             {
@@ -104,6 +119,11 @@ public sealed class AttachmentExporter
                 {
                     DeleteTemporaryFile(temporaryPath, attachment, failures);
                 }
+            }
+
+            if (onAction is not null)
+            {
+                await onAction(attachment, action, cancellationToken);
             }
         }
 
@@ -127,7 +147,8 @@ public sealed class AttachmentExporter
                 attachment.ReceivedAt,
                 attachment.FileName,
                 TimeZoneInfo.Local,
-                collisionIndex);
+                collisionIndex,
+                attachment.SenderDomain);
             var outputPath = Path.GetFullPath(Path.Combine(outputDirectory, fileName));
             if (File.Exists(outputPath))
             {

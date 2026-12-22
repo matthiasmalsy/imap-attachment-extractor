@@ -11,14 +11,23 @@ public static class AttachmentFileNameFactory
         DateTimeOffset receivedAt,
         string originalFileName,
         TimeZoneInfo timeZone,
-        int collisionIndex = 0)
+        int collisionIndex = 0,
+        string senderDomain = "unknown")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(originalFileName);
         ArgumentNullException.ThrowIfNull(timeZone);
         ArgumentOutOfRangeException.ThrowIfNegative(collisionIndex);
 
         var localReceivedAt = TimeZoneInfo.ConvertTime(receivedAt, timeZone);
-        var prefix = localReceivedAt.ToString("yyyy-MM-dd_HH-mm-ss_", CultureInfo.InvariantCulture);
+        var domain = Uri.CheckHostName(senderDomain) == UriHostNameType.Dns
+            ? senderDomain.ToLowerInvariant()
+            : "unknown";
+        if (domain.Length > 200)
+        {
+            domain = domain[..200];
+        }
+
+        var prefix = $"{localReceivedAt.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture)}_{domain}_";
         var fileName = Path.GetFileName(originalFileName);
         var sanitizedName = Sanitize(fileName);
         if (sanitizedName.Length == 0)

@@ -9,6 +9,50 @@ namespace ImapAttachmentExtractor.Tests.Export;
 public sealed class AttachmentExporterTests
 {
     [Fact]
+    public async Task ProcessAsync_SavesLongFilenameAtWindowsComponentLimit()
+    {
+        using var directory = new TemporaryDirectory();
+        var outputDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, "output")).FullName;
+        using var stateStore = new ProcessingStateStore(Path.Combine(directory.Path, "state.sqlite"));
+        var attachment = CreateAttachment("1", "1", new string('a', 250) + ".pdf", _ => Bytes("invoice"));
+
+        var result = await new AttachmentExporter(stateStore).ProcessAsync(
+            One(attachment), outputDirectory, CancellationToken.None, "pdf");
+
+        Assert.Equal(1, result.SavedCount);
+        Assert.Single(Directory.GetFiles(outputDirectory));
+    }
+
+    [Fact]
+    public async Task ProcessAsync_FiltersExtensionsAndUsesSenderDomain()
+    {
+        using var directory = new TemporaryDirectory();
+        var outputDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, "output")).FullName;
+        using var stateStore = new ProcessingStateStore(Path.Combine(directory.Path, "state.sqlite"));
+        var exporter = new AttachmentExporter(stateStore);
+        var pdf = CreateAttachment("1", "1", "invoice.PDF", _ => Bytes("invoice")) with
+        {
+            SenderDomain = "example.com"
+        };
+        var text = CreateAttachment("2", "1", "notes.txt", _ => Bytes("notes"));
+        var actions = new List<string>();
+
+        var result = await exporter.ProcessAsync(
+            Many(pdf, text), outputDirectory, CancellationToken.None, "pdf,xml,p7m",
+            (attachment, action, _) =>
+            {
+                actions.Add($"{attachment.FileName}:{action}");
+                return Task.CompletedTask;
+            });
+
+        Assert.Equal(1, result.SavedCount);
+        Assert.Single(Directory.GetFiles(outputDirectory), path => path.Contains("_example.com_invoice.PDF", StringComparison.Ordinal));
+        Assert.Contains("invoice.PDF:saved", actions);
+        Assert.Contains("notes.txt:filtered", actions);
+        Assert.Null(await stateStore.GetAsync("2", "1", CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ExportAsync_DoesNotMarkFailedWriteComplete()
     {
         using var directory = new TemporaryDirectory();

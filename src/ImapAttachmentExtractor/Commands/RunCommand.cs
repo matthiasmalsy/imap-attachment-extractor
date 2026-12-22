@@ -1,11 +1,13 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using ImapAttachmentExtractor.Authentication;
 using ImapAttachmentExtractor.Configuration;
 using ImapAttachmentExtractor.Export;
 using ImapAttachmentExtractor.Imap;
 using ImapAttachmentExtractor.Logging;
+using ImapAttachmentExtractor.Mail;
 using ImapAttachmentExtractor.Storage;
 using Microsoft.Data.Sqlite;
 using MailKit.Net.Imap;
@@ -94,10 +96,16 @@ public sealed class RunCommand
             using var stateStore = new ProcessingStateStore(
                 Path.Combine(configuration.DataDirectory, "processing.sqlite"));
             var exporter = new AttachmentExporter(stateStore);
+            var allowedExtensions = SettingsCommand.NormalizeExtensions(configuration.AllowedExtensions);
             var summary = await exporter.ProcessAsync(
-                reader.ReadFolderAttachmentsAsync(configuration.MailboxFolder, cancellationToken),
+                ReadAttachmentsAsync(reader, configuration.MailboxFolder, configuration.LogDebug, logger, cancellationToken),
                 configuration.OutputDirectory,
-                cancellationToken);
+                cancellationToken,
+                allowedExtensions,
+                configuration.LogDebug
+                    ? (attachment, action, token) => logger.LogAsync(
+                        $"Mail {SafeLogValue(attachment.MessageId)} attachment {SafeLogValue(attachment.FileName)}: {action}", token)
+                    : null);
 
             foreach (var failure in summary.Failures)
             {
@@ -124,6 +132,36 @@ public sealed class RunCommand
             return 1;
         }
     }
+
+    private static async IAsyncEnumerable<MailAttachment> ReadAttachmentsAsync(
+        IImapAttachmentReader reader,
+        string folderName,
+        bool debug,
+        RunLogger logger,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var message in reader.ReadFolderMessagesAsync(folderName, cancellationToken))
+        {
+            if (debug)
+            {
+                await logger.LogAsync(
+                    $"Mail read {message.SentAt:O} from={SafeLogValue(message.Sender)} subject={SafeLogValue(message.Subject)} id={SafeLogValue(message.MessageId)}",
+                    cancellationToken);
+                if (message.Attachments.Count == 0)
+                {
+                    await logger.LogAsync($"Mail {SafeLogValue(message.MessageId)}: skipped (no attachments)", cancellationToken);
+                }
+            }
+
+            foreach (var attachment in message.Attachments)
+            {
+                yield return attachment;
+            }
+        }
+    }
+
+    private static string SafeLogValue(string value) =>
+        string.Concat(value.Select(character => char.IsControl(character) ? ' ' : character));
 
     private static bool IsOperationalException(Exception exception, CancellationToken cancellationToken) =>
         exception is OperationCanceledException && !cancellationToken.IsCancellationRequested

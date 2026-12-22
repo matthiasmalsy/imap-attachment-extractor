@@ -6,6 +6,61 @@ namespace ImapAttachmentExtractor.Tests.Imap;
 public sealed class ImapAttachmentReaderTests
 {
     [Fact]
+    public void CreateMailMessage_RetainsMailWithoutAttachmentsAndExtractsSenderDomain()
+    {
+        var message = new MimeMessage
+        {
+            Date = new DateTimeOffset(2025, 3, 8, 18, 30, 0, TimeSpan.Zero),
+            Subject = "Invoice",
+            Body = new TextPart("plain") { Text = "body" }
+        };
+        message.From.Add(new MailboxAddress("Sender", "sender@example.com"));
+
+        var mail = ImapAttachmentReader.CreateMailMessage(message, "123:456", message.Date);
+
+        Assert.Equal("sender@example.com", mail.Sender);
+        Assert.Equal("Invoice", mail.Subject);
+        Assert.Empty(mail.Attachments);
+    }
+
+    [Fact]
+    public void CreateMailMessage_UsesSenderDomainForAttachments()
+    {
+        var message = new MimeMessage
+        {
+            Date = new DateTimeOffset(2025, 3, 8, 18, 30, 0, TimeSpan.Zero),
+            Body = new MimePart("application", "pdf")
+            {
+                FileName = "invoice.pdf",
+                Content = new MimeContent(new MemoryStream("pdf"u8.ToArray()))
+            }
+        };
+        message.From.Add(new MailboxAddress("Sender", "sender@example.com"));
+
+        var mail = ImapAttachmentReader.CreateMailMessage(message, "123:456", message.Date);
+
+        Assert.Equal("example.com", Assert.Single(mail.Attachments).SenderDomain);
+    }
+
+    [Fact]
+    public void CreateMailMessage_UsesUnknownDomainWhenSenderIsMissing()
+    {
+        var message = new MimeMessage
+        {
+            Body = new MimePart("application", "pdf")
+            {
+                FileName = "invoice.pdf",
+                Content = new MimeContent(new MemoryStream("pdf"u8.ToArray()))
+            }
+        };
+
+        var mail = ImapAttachmentReader.CreateMailMessage(
+            message, "123:456", new DateTimeOffset(2025, 3, 8, 18, 30, 0, TimeSpan.Zero));
+
+        Assert.Equal("unknown", Assert.Single(mail.Attachments).SenderDomain);
+    }
+
+    [Fact]
     public void CreateMessageId_CombinesUidValidityAndUid()
     {
         Assert.Equal("123:456", ImapAttachmentReader.CreateMessageId(123, 456));

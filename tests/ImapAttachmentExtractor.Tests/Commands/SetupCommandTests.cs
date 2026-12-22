@@ -1,11 +1,34 @@
 using ImapAttachmentExtractor.Commands;
 using ImapAttachmentExtractor.Configuration;
 using ImapAttachmentExtractor.Imap;
+using ImapAttachmentExtractor.Mail;
 
 namespace ImapAttachmentExtractor.Tests.Commands;
 
 public sealed class SetupCommandTests
 {
+    [Fact]
+    public async Task ExecuteAsync_PreservesExistingDebugAndExtensionSettings()
+    {
+        using var directory = new TemporaryDirectory();
+        var dataDirectory = Path.Combine(directory.Path, "data");
+        var outputDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, "output")).FullName;
+        var configPath = Path.Combine(directory.Path, "config.json");
+        AppConfigurationStore.Save(configPath, new AppConfiguration(
+            "old.example.com", 993, ImapSecurityMode.SslOnConnect, "user", "INBOX",
+            outputDirectory, dataDirectory) { LogDebug = true, AllowedExtensions = "pdf,txt" });
+        using var input = new StringReader(string.Join(Environment.NewLine,
+            "imap.example.com", "993", "1", "user", "password", outputDirectory, "INBOX"));
+        var command = new SetupCommand(input, new StringWriter(), new SuccessfulImapReaderFactory(), configPath, dataDirectory);
+
+        var exitCode = await command.ExecuteAsync(CancellationToken.None);
+
+        Assert.Equal(0, exitCode);
+        var configuration = AppConfigurationStore.Load(configPath);
+        Assert.True(configuration.LogDebug);
+        Assert.Equal("pdf,txt", configuration.AllowedExtensions);
+    }
+
     [Fact]
     public async Task ExecuteAsync_RejectsMissingImapHostBeforeFactoryCall()
     {
@@ -104,6 +127,29 @@ public sealed class SetupCommandTests
             CancellationToken cancellationToken) =>
             Task.FromException<IImapAttachmentReader>(
                 new IOException("simulated IMAP connection failure"));
+    }
+
+    private sealed class SuccessfulImapReaderFactory : IImapAttachmentReaderFactory
+    {
+        public Task<IImapAttachmentReader> CreateAsync(
+            AppConfiguration configuration, string password, CancellationToken cancellationToken) =>
+            Task.FromResult<IImapAttachmentReader>(new SuccessfulImapReader());
+    }
+
+    private sealed class SuccessfulImapReader : IImapAttachmentReader
+    {
+        public Task<IReadOnlyList<string>> ListFoldersAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<string>>(["INBOX"]);
+
+        public Task OpenFolderAsync(string folderName, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public IAsyncEnumerable<MailMessage> ReadFolderMessagesAsync(string folderName, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public IAsyncEnumerable<MailAttachment> ReadFolderAttachmentsAsync(string folderName, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public void Dispose() { }
     }
 
     private sealed class TemporaryDirectory : IDisposable

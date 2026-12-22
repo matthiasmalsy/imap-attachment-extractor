@@ -1,4 +1,4 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.12.12405.243 stable
@@ -16,6 +16,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "SolutionFolder", "SolutionF
 		NuGet.Config = NuGet.Config
 		README.md = README.md
 	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ImapAttachmentExtractor.Background", "src\ImapAttachmentExtractor.Background\ImapAttachmentExtractor.Background.csproj", "{9CADB315-9766-4B67-952C-F79088814D89}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -51,6 +53,18 @@ Global
 		{BE9D157C-FC62-49C6-96BC-57BA17E33F74}.Release|x64.Build.0 = Release|Any CPU
 		{BE9D157C-FC62-49C6-96BC-57BA17E33F74}.Release|x86.ActiveCfg = Release|Any CPU
 		{BE9D157C-FC62-49C6-96BC-57BA17E33F74}.Release|x86.Build.0 = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|x64.Build.0 = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Debug|x86.Build.0 = Debug|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|x64.ActiveCfg = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|x64.Build.0 = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|x86.ActiveCfg = Release|Any CPU
+		{9CADB315-9766-4B67-952C-F79088814D89}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -58,6 +72,7 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{9442991E-23BE-4A9A-BFD5-2A20D1D60487} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{BE9D157C-FC62-49C6-96BC-57BA17E33F74} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{9CADB315-9766-4B67-952C-F79088814D89} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {BC426878-84BD-4E77-BE30-5F5174355577}

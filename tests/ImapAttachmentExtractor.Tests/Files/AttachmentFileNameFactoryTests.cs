@@ -15,9 +15,9 @@ public sealed class AttachmentFileNameFactoryTests
             "UTC-5",
             "UTC-5");
 
-        var name = AttachmentFileNameFactory.CreateName(receivedAt, "invoice.pdf", timeZone);
+        var name = AttachmentFileNameFactory.CreateName(receivedAt, "invoice.pdf", timeZone, senderDomain: "example.com");
 
-        Assert.Equal("2025-03-08_18-30-00_invoice.pdf", name);
+        Assert.Equal("20250308183000_example.com_invoice.pdf", name);
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public sealed class AttachmentFileNameFactoryTests
 
         var name = AttachmentFileNameFactory.CreateName(receivedAt, "invoice:2025.pdf", TimeZoneInfo.Utc);
 
-        Assert.Equal("2025-03-08_18-30-00_invoice_2025.pdf", name);
+        Assert.Equal("20250308183000_unknown_invoice_2025.pdf", name);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class AttachmentFileNameFactoryTests
             TimeZoneInfo.Utc,
             collisionIndex: 2);
 
-        Assert.Equal("2025-03-08_18-30-00_invoice (2).pdf", name);
+        Assert.Equal("20250308183000_unknown_invoice (2).pdf", name);
     }
 
     [Fact]
@@ -54,6 +54,6 @@ public sealed class AttachmentFileNameFactoryTests
 
         Assert.Equal(255, name.Length);
         Assert.EndsWith(".pdf", name, StringComparison.Ordinal);
-        Assert.StartsWith("2025-03-08_18-30-00_", name, StringComparison.Ordinal);
+        Assert.StartsWith("20250308183000_unknown_", name, StringComparison.Ordinal);
     }
 }

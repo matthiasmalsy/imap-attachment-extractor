@@ -6,6 +6,43 @@ namespace ImapAttachmentExtractor.Tests.Configuration;
 public sealed class AppConfigurationStoreTests
 {
     [Fact]
+    public void Load_LegacyConfiguration_EnablesInvoiceExtensionsWithoutDebugLogging()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "settings.json");
+        File.WriteAllText(path, """
+            {"ImapHost":"imap.example.com","ImapPort":993,"SecurityMode":0,
+             "Username":"user","MailboxFolder":"INBOX","OutputDirectory":"C:\\output",
+             "DataDirectory":"C:\\data"}
+            """);
+
+        var configuration = AppConfigurationStore.Load(path);
+
+        Assert.False(configuration.LogDebug);
+        Assert.Equal("pdf,xml,p7m", configuration.AllowedExtensions);
+    }
+
+    [Fact]
+    public void SaveThenLoad_PreservesDebugAndExtensionSettings()
+    {
+        using var directory = new TemporaryDirectory();
+        var path = Path.Combine(directory.Path, "settings.json");
+        var configuration = new AppConfiguration(
+            "imap.example.com", 993, ImapSecurityMode.SslOnConnect, "user", "INBOX",
+            @"C:\output", @"C:\data")
+        {
+            LogDebug = true,
+            AllowedExtensions = "pdf,txt"
+        };
+
+        AppConfigurationStore.Save(path, configuration);
+        var loaded = AppConfigurationStore.Load(path);
+
+        Assert.True(loaded.LogDebug);
+        Assert.Equal("pdf,txt", loaded.AllowedExtensions);
+    }
+
+    [Fact]
     public void SaveThenLoad_PreservesConfiguredValues()
     {
         using var directory = new TemporaryDirectory();
